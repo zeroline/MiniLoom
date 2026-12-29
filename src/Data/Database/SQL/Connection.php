@@ -13,7 +13,6 @@ namespace zeroline\MiniLoom\Data\Database\SQL;
 use PDO;
 use PDOException;
 use PDOStatement;
-use Throwable;
 use zeroline\MiniLoom\Data\Database\SQL\DatabaseType as DatabaseType;
 use RuntimeException;
 
@@ -21,7 +20,6 @@ class Connection
 {
     public const ERROR_NO_CONNECTION = "No connection available.";
 
-    private const LIMIT_STYLE_TOP_N = "top";
     private const LIMIT_STYLE_LIMIT = "limit";
 
     /**
@@ -65,37 +63,46 @@ class Connection
      */
     public function connect(): void
     {
-        $connectionString = '';
-        switch ($this->dbType) {
-            case DatabaseType::SQLITE:
-            case DatabaseType::SQLITE2:
-            case DatabaseType::SQLITE3:
-                $connectionString = 'sqlite:' . $this->databaseName;
-                break;
-            default:
-                $connectionString =
-                    $this->dbType->value .
-                    ':host=' .
-                    $this->host .
-                    ';port=' .
-                    $this->port .
-                    ';dbname=' .
-                    $this->databaseName;
-                if (is_null($this->options)) {
-                    $this->options = array(
-                        PDO::MYSQL_ATTR_INIT_COMMAND => 'SET NAMES utf8',
-                        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-                        PDO::ATTR_STRINGIFY_FETCHES => false,
-                        PDO::ATTR_EMULATE_PREPARES => false,
-                    );
-                }
+        $isSqlite = $this->dbType === DatabaseType::SQLITE || $this->dbType === DatabaseType::SQLITE3;
+        $driver = $isSqlite ? 'sqlite' : $this->dbType->value;
+        if (!in_array($driver, PDO::getAvailableDrivers(), true)) {
+            throw new RuntimeException('The pdo_' . $driver . ' extension is required for this connection.');
         }
 
-        try {
-            $this->connection = new PDO($connectionString, $this->username, $this->password, $this->options);
-        } catch (Throwable $th) {
-            throw $th;
+        $defaults = [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_STRINGIFY_FETCHES => false,
+        ];
+        if ($isSqlite) {
+            $connectionString = 'sqlite:' . $this->databaseName;
+        } else {
+            $parameters = [];
+            if ($this->host !== null) {
+                $parameters[] = 'host=' . $this->host;
+            }
+            if ($this->port !== null) {
+                $parameters[] = 'port=' . $this->port;
+            }
+            $parameters[] = 'dbname=' . $this->databaseName;
+            if ($this->dbType === DatabaseType::MYSQL) {
+                $parameters[] = 'charset=utf8mb4';
+            }
+            $connectionString = $driver . ':' . implode(';', $parameters);
+            $defaults[PDO::ATTR_EMULATE_PREPARES] = false;
         }
+
+        // Array union preserves numeric PDO attribute keys and explicit caller overrides.
+        $this->connection = $this->createPdo($connectionString, ($this->options ?? []) + $defaults);
+    }
+
+    /**
+     * @param string $dsn
+     * @param array<mixed, mixed> $options
+     * @return PDO
+     */
+    protected function createPdo(string $dsn, array $options): PDO
+    {
+        return new PDO($dsn, $this->username, $this->password, $options);
     }
 
     /**
@@ -116,15 +123,9 @@ class Connection
 
         switch ($connection->getAttribute(PDO::ATTR_DRIVER_NAME)) {
             case DatabaseType::PGSQL->value:
-            case DatabaseType::SQLSRV->value:
-            case DatabaseType::DBLIB->value:
-            case DatabaseType::MSSQL->value:
-            case DatabaseType::SYBASE->value:
-            case DatabaseType::FIREBIRD->value:
                 return '"';
             case DatabaseType::MYSQL->value:
             case DatabaseType::SQLITE->value:
-            case DatabaseType::SQLITE2->value:
             case DatabaseType::SQLITE3->value:
             default:
                 return '`';
@@ -141,14 +142,7 @@ class Connection
         if (is_null($connection)) {
             throw new RuntimeException(self::ERROR_NO_CONNECTION);
         }
-        switch ($connection->getAttribute(PDO::ATTR_DRIVER_NAME)) {
-            case DatabaseType::SQLSRV->value:
-            case DatabaseType::DBLIB->value:
-            case DatabaseType::MSSQL->value:
-                return self::LIMIT_STYLE_TOP_N;
-            default:
-                return self::LIMIT_STYLE_LIMIT;
-        }
+        return self::LIMIT_STYLE_LIMIT;
     }
 
     /**

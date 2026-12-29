@@ -12,6 +12,7 @@
 namespace zeroline\MiniLoom\Helper;
 
 use Exception;
+use RuntimeException;
 
 final class EmbedImageHelper
 {
@@ -32,6 +33,9 @@ final class EmbedImageHelper
 
         $base64 = base64_encode($contents);
         if (is_null($mime)) {
+            if (!extension_loaded('fileinfo')) {
+                throw new RuntimeException('The fileinfo extension is required for automatic MIME type detection.');
+            }
             $finfo = finfo_open(FILEINFO_MIME_TYPE);
             if ($finfo === false) {
                 throw new Exception("Could not open finfo resource");

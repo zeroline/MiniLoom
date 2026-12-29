@@ -13,6 +13,7 @@ namespace zeroline\MiniLoom\Helper;
 
 use SimpleXMLElement;
 use Exception;
+use RuntimeException;
 
 final class XMLConverter
 {
@@ -27,6 +28,9 @@ final class XMLConverter
      */
     public static function toXML(array|object $data, ?SimpleXMLElement $parent = null, string $rootElement = '<root/>') : string
     {
+        if (!extension_loaded('simplexml')) {
+            throw new RuntimeException('The simplexml extension is required for XML conversion.');
+        }
         if (is_null($parent)) {
             $parent = new SimpleXMLElement($rootElement);
         }

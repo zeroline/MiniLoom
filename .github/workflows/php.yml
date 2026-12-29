@@ -15,8 +15,50 @@ jobs:
 
     runs-on: ubuntu-latest
 
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: miniloom_test
+          MYSQL_ROOT_HOST: '%'
+          MYSQL_DATABASE: miniloom_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost -pminiloom_test"
+          --health-interval=10s --health-timeout=5s --health-retries=12
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: miniloom_test
+          MARIADB_ROOT_HOST: '%'
+          MARIADB_DATABASE: miniloom_test
+        ports:
+          - 3307:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s --health-timeout=5s --health-retries=12
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: miniloom_test
+          POSTGRES_PASSWORD: miniloom_test
+          POSTGRES_DB: miniloom_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U miniloom_test -d miniloom_test"
+          --health-interval=10s --health-timeout=5s --health-retries=12
+
     steps:
     - uses: actions/checkout@v4.1.1
+
+    - name: Set up PHP 8.6 and test extensions
+      uses: shivammathur/setup-php@v2
+      with:
+        php-version: '8.6'
+        extensions: ctype, mbstring, pdo, pdo_mysql, pdo_sqlite, pdo_pgsql, sqlite3, openssl, simplexml, fileinfo, bcmath, pcntl
+        coverage: none
 
     - name: Validate composer.json and composer.lock
       run: composer validate --strict
@@ -26,15 +68,29 @@ jobs:
       uses: actions/cache@v4.0.0
       with:
         path: vendor
-        key: ${{ runner.os }}-php-${{ hashFiles('**/composer.lock') }}
+        key: ${{ runner.os }}-php-8.6-${{ hashFiles('composer.json', 'composer.lock') }}
         restore-keys: |
-          ${{ runner.os }}-php-
+          ${{ runner.os }}-php-8.6-
 
     - name: Install dependencies
       run: composer install --prefer-dist --no-progress
 
     - name: Run test suite
       run: composer run-script test
+      env:
+        MINILOOM_TEST_DATABASES: sqlite,mysql,mariadb,pgsql
+        MINILOOM_TEST_MYSQL_DATABASE: miniloom_test
+        MINILOOM_TEST_MYSQL_USER: root
+        MINILOOM_TEST_MYSQL_PASSWORD: miniloom_test
+        MINILOOM_TEST_MYSQL_PORT: '3306'
+        MINILOOM_TEST_MARIADB_DATABASE: miniloom_test
+        MINILOOM_TEST_MARIADB_USER: root
+        MINILOOM_TEST_MARIADB_PASSWORD: miniloom_test
+        MINILOOM_TEST_MARIADB_PORT: '3307'
+        MINILOOM_TEST_PGSQL_DATABASE: miniloom_test
+        MINILOOM_TEST_PGSQL_USER: miniloom_test
+        MINILOOM_TEST_PGSQL_PASSWORD: miniloom_test
+        MINILOOM_TEST_PGSQL_PORT: '5432'
 
     - name: Run PHPStan
       run: composer run-script stan

@@ -485,7 +485,7 @@ class BaseRepository
         $fieldsArr = array();
         $valueArr = array();
         foreach ($data as $k => $v) {
-            $fieldsArr[] = $k;
+            $fieldsArr[] = $this->encapsulate($k);
             $valueArr[] = $this->encapsulatePlaceholder($k, $v);
         }
 
@@ -512,7 +512,7 @@ class BaseRepository
      */
     protected function buildSelectCount(): string
     {
-        $selectStr = 'SELECT COUNT(*) AS' . self::EMPTY_SPACE . self::INTERNAL_FIELD_COUNT_RESULT . self::EMPTY_SPACE;
+        $selectStr = 'SELECT COUNT(*) AS' . self::EMPTY_SPACE . $this->encapsulate(self::INTERNAL_FIELD_COUNT_RESULT) . self::EMPTY_SPACE;
         $selectStr .= self::KEYWORD_FROM . self::EMPTY_SPACE . $this->encapsulate($this->table) . self::EMPTY_SPACE;
         $selectStr .= self::EMPTY_SPACE . $this->buildWhere();
         $selectStr .= self::EMPTY_SPACE . $this->buildOrderBy();
@@ -638,7 +638,8 @@ class BaseRepository
         $updateStr = self::KEYWORD_UPDATE . self::EMPTY_SPACE . $this->encapsulate($this->table) . self::KEYWORD_SET . self::EMPTY_SPACE;
         $updateArr = array();
         foreach ($data as $k => $v) {
-            $updateArr[] = $k . self::EMPTY_SPACE . self::KEYWORD_OPERATOR_EQUAL . self::EMPTY_SPACE . $this->encapsulatePlaceholder($k, $v);
+            $updateArr[] = $this->encapsulate($k) . self::EMPTY_SPACE . self::KEYWORD_OPERATOR_EQUAL .
+                self::EMPTY_SPACE . $this->encapsulatePlaceholder($k, $v);
         }
         $updateStr .= implode(self::IMPLODE_SEPARATOR, $updateArr) . self::EMPTY_SPACE;
         $updateStr .= $this->buildWhere() . self::EMPTY_SPACE;

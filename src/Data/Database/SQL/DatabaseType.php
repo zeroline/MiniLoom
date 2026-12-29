@@ -14,12 +14,7 @@ enum DatabaseType : string
 {
     case MYSQL = 'mysql';
     case SQLITE = 'sqlite';
-    case SQLITE2 = 'sqlite2';
+    /** Compatibility name for SQLite 3; PDO uses the sqlite driver. */
     case SQLITE3 = 'sqlite3';
     case PGSQL = 'pgsql';
-    case SQLSRV = 'sqlsrv';
-    case DBLIB = 'dblib';
-    case MSSQL = 'mssql';
-    case SYBASE = 'sybase';
-    case FIREBIRD = 'firebird';
 }

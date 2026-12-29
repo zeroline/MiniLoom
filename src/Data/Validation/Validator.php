@@ -433,7 +433,7 @@ final class Validator
             if (function_exists("bcmod")) {
                 return bcmod($NewString, '97') == 1;
             } else {
-                throw new RuntimeException("Function bcmod is missing.");
+                throw new RuntimeException('The bcmath extension is required for IBAN validation.');
                 /*$x = $NewString;
                 $y = "97";
                 $take = 5;

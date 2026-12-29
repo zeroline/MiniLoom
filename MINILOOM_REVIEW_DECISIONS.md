@@ -94,3 +94,204 @@ Dieser vorhandene Test bleibt gemäß der Vorgabe zur vorherigen Abstimmung
 unverändert. Seine Namespace-Korrektur ist separat zu entscheiden. Deshalb ist
 der projektweite strenge Composer-Check noch nicht erfolgreich, obwohl ML-001 am
 Library-Controller behoben ist und alle 164 Tests bestehen.
+
+## ML-002 – PHP-, Extension- und Datenbankvertrag ist ungenau
+
+**Datum:** 29. Dezember 2026
+
+**Status:** Umsetzung nach Abstimmung freigegeben und durchgeführt. Die lokale
+Validierung umfasst SQLite, MySQL und PostgreSQL; ein MariaDB-Lauf steht noch aus.
+
+### Vorgaben des Nutzers während der vorherigen Beratung
+
+- Eine aktuelle stabile PHP-Linie als vorläufige feste Zielplattform wählen und
+  dabei die jüngsten kritischen PHP-Sicherheitsfehler berücksichtigen.
+- Den Datenbankumfang vereinfachen. Der Verzicht auf SQL Server und die bisher
+  aufgeführten DB-Library-/MSSQL-Varianten steht zur Diskussion; der Nutzer hat
+  diese Systeme bisher nicht mit PHP eingesetzt.
+- Bedeutung und Folgen von `SET NAMES utf8` vor einer Korrektur gemeinsam klären.
+- Zunächst nur beraten; keine Änderungen an Library, Tests oder Composer-Vertrag.
+
+### Verifizierter Stand und Vorschläge aus der vorherigen Beratung
+
+- Laut [PHP-Downloadseite](https://www.php.net/downloads.php) und
+  [Releaseankündigung](https://www.php.net/index.php) ist PHP 8.6.1 vom
+  17. Dezember 2026 aktuell stabil. Lokal ist PHP 8.6.1 installiert. Vorschlag:
+  Laufzeit und Entwicklung auf PHP 8.6 festlegen, zunächst ab 8.6.1; mögliche
+  Composer-Anforderung `~8.6.1` erlaubt weitere 8.6-Patches, aber keine 8.7.
+- Sicherheitsgrundlage: Die kritischen Oktoberfehler
+  CVE-2026-109618/CVE-2026-109619 wurden bereits in älteren unterstützten Linien
+  behoben. Zusätzlich enthält 8.6.1 die Dezemberkorrekturen, unter anderem für
+  Apache-Speicherfehler und mysqlnd. Maßgeblich sind die
+  [PHP-Sicherheitshinweise](https://www.php.net/index.php) und das
+  [Changelog zu 8.6.1](https://www.php.net/ChangeLog-8.php#8.6.1).
+  Eine feste PHP-Linie soll spätere Sicherheitsupdates ausdrücklich zulassen;
+  die Mindestversion allein garantiert keinen dauerhaft sicheren Betrieb.
+- Vorschlag für Extensions: PDO, mbstring und ctype als Grundanforderungen;
+  Datenbanktreiber passend zur verwendeten Datenbank. OpenSSL, SimpleXML,
+  fileinfo, BCMath und pcntl ihren konkreten Funktionen zuordnen und fehlende
+  Voraussetzungen verständlich melden. Die mit PHP gebündelten Extensions
+  zusammen mit PHP und deren Systembibliotheken aktuell halten. Keine
+  unabhängigen willkürlichen Versionspins pro Extension.
+- Vorschlag für den ersten Datenbank-Zielumfang: MySQL und SQLite 3. MariaDB erst
+  nach eigenem Integrationstest ausdrücklich zusagen. PostgreSQL ist gesondert
+  zu entscheiden; Sybase und Firebird ebenfalls nicht ohne Nutzung und Tests
+  weiter als unterstützte Backends darstellen.
+- SQLSRV, DBLIB und MSSQL sind keine drei voneinander unabhängigen
+  Datenbanksysteme, sondern unterschiedliche Treiber-/DSN-Bezeichnungen.
+  [PDO_DBLIB](https://www.php.net/manual/en/ref.pdo-dblib.connection.php)
+  betrifft je nach Anbindung auch Sybase. `getLimitStyle()` hat keine internen
+  Aufrufer; der Repository-Builder erzeugt bereits ausschließlich `LIMIT`.
+  Der gemeinsame LIMIT-Befehl allein belegt dennoch keine Backend-Kompatibilität.
+- Der vorhandene Datenbanktestbestand arbeitet mit SQLite. Die Modulmigrationen
+  enthalten MySQL-DDL. Künftige Supportzusagen für MySQL benötigen passende
+  Integrationstests; SQLite-Unterstützung des Core bedeutet nicht automatisch
+  SQLite-Unterstützung der Module.
+
+### Erläuterung zum Zeichensatz
+
+`SET NAMES` legt die Zeichensätze für die Kommunikation einer MySQL-Verbindung
+fest; es ändert keine Tabellen oder Spalten. MySQLs `utf8` ist ein veralteter
+Alias für `utf8mb3` und kann keine Unicode-Zeichen außerhalb der Basic Multilingual
+Plane übertragen. Das betrifft beispielsweise viele Emojis. `utf8mb4` unterstützt
+vollständiges UTF-8 mit bis zu vier Bytes pro Zeichen. Quellen:
+[MySQL-Zeichensätze](https://dev.mysql.com/doc/refman/8.4/en/charset.html),
+[utf8mb4](https://dev.mysql.com/doc/refman/8.4/en/charset-unicode-utf8mb4.html),
+[Verbindungszeichensätze](https://dev.mysql.com/doc/refman/8.4/en/charset-connection.html).
+
+Vorschlag: `charset=utf8mb4` im MySQL-PDO-DSN verwenden, statt den bisherigen
+`SET NAMES utf8`-Initialisierungsbefehl zu setzen. Der
+[PDO-MySQL-DSN](https://www.php.net/manual/en/ref.pdo-mysql.connection.php)
+unterstützt einen eigenen Charset-Parameter. Defaults und übergebene PDO-Optionen
+müssen dabei definiert zusammengeführt werden.
+
+Zusätzlich enthalten die Migrationen für MigrationStatus und GlobalConfiguration
+explizite `CHARACTER SET utf8`-Angaben an einzelnen Spalten. Diese überschreiben
+den jeweiligen Tabellenstandard `utf8mb4`. Eine spätere Korrektur muss daher sowohl
+Verbindung als auch Schema berücksichtigen. Neue Installationen und bereits
+bestehende Datenbanken sind getrennt zu behandeln; ein geänderter DSN konvertiert
+keine vorhandenen Spalten. Eine konkrete Collation ist noch nicht entschieden.
+
+### Zum damaligen Beratungsstand offene Entscheidungen
+
+- PHP 8.6 ab 8.6.1 mit weiter zugelassenen Sicherheits-/Bugfix-Patches bestätigen.
+- Datenbank-Zielumfang bestätigen: zunächst MySQL/SQLite oder zusätzlich PostgreSQL?
+- Extension-Vertrag und durchgängiges utf8mb4 einschließlich Schema festlegen.
+
+Während der Beratung wurde ausschließlich dieses Protokoll ergänzt. Die folgende
+Umsetzung wurde erst durch die anschließende Freigabe des Nutzers vorgenommen.
+
+### Freigabe und endgültige Entscheidungen
+
+Der Nutzer hat die vorgeschlagene Richtung bestätigt und PostgreSQL ausdrücklich
+als dauerhaft vorgesehenes Backend ergänzt. Zielportfolio des Core:
+**MySQL/MariaDB, SQLite 3 und PostgreSQL**. Die Änderungen an PHP-Anforderung,
+Extensions, Verbindungen und Zeichensätzen sind damit freigegeben.
+
+- PHP-Anforderung `~8.6.1`: Laufzeit und Entwicklung auf derselben PHP-Linie,
+  weitere 8.6-Patches zulässig, spätere Minor-Versionen bewusst entscheiden.
+- Produktionsanforderungen: PDO, mbstring und ctype. Datenbanktreiber sowie
+  optionale Funktions-Extensions in Composer `suggest` und README zugeordnet.
+  Die für die Tests benötigten Extensions stehen separat in `require-dev`.
+- MySQL/MariaDB verwenden weiterhin denselben PDO-Treiber und Enumfall `MYSQL`.
+  `PGSQL` bleibt erhalten. `SQLITE` ist der reguläre SQLite-3-Bezeichner;
+  `SQLITE3` bleibt kompatibel, damit vorhandene Anwendungen und Tests nicht
+  unnötig geändert werden müssen. Die Fälle `SQLITE2`, `SQLSRV`, `DBLIB`, `MSSQL`,
+  `SYBASE` und `FIREBIRD` wurden entfernt; das ist für ihre bisherigen Nutzer
+  eine inkompatible Änderung und wird in der README benannt.
+- Kein TOP-Pfad mehr. Die öffentliche Methode `getLimitStyle()` bleibt aus
+  Kompatibilitätsgründen erhalten und liefert nach Verbindung weiterhin `limit`.
+
+### Umgesetzte Änderungen
+
+- `Connection` erzeugt treibergerechte DSNs. Fehlende Hosts/Ports werden
+  ausgelassen. Nur MySQL erhält `charset=utf8mb4`; der bisherige
+  MySQL-Initialisierungsbefehl wird nicht mehr verwendet.
+- PDO-Defaults: Exceptions und keine erzwungene String-Konvertierung auf allen
+  drei Treibern; native Prepared Statements auf MySQL/PostgreSQL. Explizite
+  Nutzeroptionen überschreiben einzelne Defaults, behalten aber die übrigen
+  Defaults und die numerischen PDO-Konstantenschlüssel bei. Die übergebenen
+  Optionen werden nicht verändert. Fehlende Treiber werden verständlich gemeldet.
+- Ein geschützter `createPdo()`-Aufruf kapselt ausschließlich die PDO-Erzeugung,
+  sodass DSN und übergebene Optionen ohne einen Server aufgezeichnet werden können.
+- PostgreSQL-Integration zeigte ungequotete CamelCase-Felder bei INSERT/UPDATE.
+  Diese Feldnamen und der interne COUNT-Alias werden jetzt mit dem jeweiligen
+  Treiberzeichen gequotet. Die sonstigen COUNT-/JOIN-/Identifier-Befunde aus
+  ML-006/ML-011 bleiben separat offen.
+- Die ursprünglichen Modul-DDLs für MigrationStatus und GlobalConfiguration
+  verwenden nun auch für explizite Spaltendefinitionen `utf8mb4`.
+  Zusätzliche `202612292200.sql`-Migrationen in beiden Modulen konvertieren
+  vorhandene Tabellen nach `utf8mb4_unicode_ci`. Keine vorhandene Datenbank des
+  Nutzers wurde geändert; README erläutert die Anwendung der SQL-Dateien.
+- Fehlende optionale Extensions für XML, automatische MIME-Erkennung, OpenSSL,
+  IBAN und Worker-Signale führen zu verständlichen `RuntimeException`-Meldungen.
+  Bei explizit übergebenem MIME-Typ bleibt fileinfo entbehrlich.
+- `composer test` enthält nun den benötigten Composer-Bootstrap und deaktiviert
+  den Ergebnis-Schreibcache. Keine vorhandenen Tests geändert oder ausgeschlossen.
+- Der vorhandene manuelle GitHub-Workflow richtet PHP 8.6 samt Extensions ein
+  und enthält MySQL-8.4-, MariaDB-11.4- und PostgreSQL-16-Testdienste neben SQLite.
+  Automatische Trigger bleiben deaktiviert. Der Coverage-Upload ist weiterhin
+  ein offener Punkt aus ML-043; dieser Schritt behauptet keine Coverage-Messung.
+- README und Modul-README beschreiben Anforderungen, Tests und die Backendgrenze:
+  Die vorhandenen Fachmodule sind weiterhin nicht auf PostgreSQL/SQLite portiert.
+
+### Tests und Nachweise
+
+- Neue `tests/Data/ConnectionPlatformTest.php`: neun Fälle für Backendumfang,
+  sechs DSN-Konfigurationen, PDO-Options-Merging und echtes SQLite-Verhalten.
+  Vor der Korrektur: eine Failure und sieben Fehler; danach 45 Assertions erfolgreich.
+- Neue `tests/Data/DatabasePlatformTest.php`: identischer Testsatz für SQLite,
+  MySQL, MariaDB und PostgreSQL. Default ist SQLite; zusätzliche Profile werden
+  ausdrücklich über Umgebungsvariablen gewählt. Ein ausgewähltes, nicht
+  erreichbares Backend lässt die Tests scheitern, es wird nicht übersprungen.
+- Echtes CRUD einschließlich CamelCase-Feldern und IDs, COUNT ohne Pagination,
+  LIMIT/OFFSET, Transaktions-Rollback sowie Unicode mit Umlauten und
+  Vier-Byte-Zeichen. Die ursprüngliche PostgreSQL-INSERT-Abfrage scheiterte
+  reproduzierbar; nach Korrektur besteht derselbe Testsatz.
+- MySQL/MariaDB-Profil prüft zusätzlich die drei Verbindungszeichensätze und in
+  jeweils neu erzeugten Schemas sowohl Erstinstallation als auch Upgrade von
+  Drei-Byte-Spalten. Alle neun Textspalten werden kontrolliert; vorhandene
+  Umlautdaten bleiben erhalten und Emojis können anschließend gespeichert werden.
+  Der Test für die Erstinstallation scheiterte vor der Änderung an `utf8mb3`.
+- Neue `tests/Helper/OptionalExtensionsTest.php`: sieben isolierte Tests mit
+  14 Assertions. Namespaced Testfunktionen simulieren fehlende Extensions nur
+  im jeweiligen Kindprozess; keine installierten Extensions werden deaktiviert
+  und vorhandene Tests werden dadurch nicht beeinflusst. Sechs Fehlerpfade
+  scheiterten vor der Korrektur, anschließend bestehen alle sieben Fälle.
+- Lokal: PHP 8.6.1, MySQL 26.10.0 (`SELECT VERSION()`, Homebrew-Paket 26.10.0.1),
+  PostgreSQL 16.3 und SQLite 3.55.0 als In-Memory-Datenbank. Vorhandene Binärdateien
+  wurden verwendet. MySQL und PostgreSQL wurden eigens unter
+  `/private/tmp/miniloom-ml002.pmdAbc` initialisiert. PostgreSQL nutzte ausschließlich
+  einen lokalen Unix-Socket, MySQL einen separaten Loopback-Port. Benötigte
+  Sandboxfreigaben betrafen nur diese isolierten Testserver und die Testaufrufe.
+- MariaDB ist lokal nicht installiert und Docker läuft nicht. Das MariaDB-Profil
+  und der manuelle CI-Dienst sind eingerichtet, aber hier nicht ausgeführt.
+  Auch der geänderte GitHub-Workflow wurde nicht auf GitHub gestartet.
+- Das ignorierte lokale `composer.lock` wurde mit `update --lock --no-install`
+  an den neuen Plattformvertrag angepasst. Keine Paketversionen verändert,
+  keine Pakete installiert; Composer-Cache ausschließlich im temporären Verzeichnis.
+
+### Abschließende Validierung
+
+| Prüfung | Ergebnis |
+|---|---|
+| `composer --no-plugins test` mit Defaultprofil SQLite | Exit 0; 183 Tests, 309 Assertions |
+| Gesamte Suite mit `MINILOOM_TEST_DATABASES=sqlite,mysql,pgsql` und den isolierten Testservern | Exit 0; **189 Tests, 394 Assertions**, keine Fehler/Failures, keine übersprungenen Tests |
+| `vendor/bin/phpstan analyse --memory-limit=1G --debug --no-progress` | Exit 0; Level 8, keine Fehler |
+| Syntaxprüfung aller PHP-Dateien unter `src` und `tests` | 107 Dateien, keine Syntaxfehler |
+| `composer --no-plugins validate --strict --no-check-publish` | Exit 0; gültiges Manifest und lokales Lockfile |
+| `composer --no-plugins check-platform-reqs` | Exit 0; alle Entwicklungsanforderungen erfüllt |
+| `composer --no-plugins check-platform-reqs --no-dev` | Exit 0; ausschließlich PHP, ctype, mbstring und PDO erforderlich |
+| `vendor/bin/phpcs src tests` | Keine Fehler; neun bereits bestehende Zeilenlängenwarnungen, daher Exit 1 |
+| Workflow-YAML mit Ruby/Psych eingelesen und Testdienste/Profilauswahl geprüft | Erfolgreich; SQLite, MySQL, MariaDB und PostgreSQL für den manuellen Lauf ausgewählt; kein GitHub-Ausführungsnachweis |
+| `git diff --check` | Keine Whitespace-Fehler |
+
+Die Gesamtsuite meldet weiterhin dieselben zwei PHP-Deprecation-Ursachen und
+Notices in zwei bestehenden PHPUnit-Tests. Der neue Worker-Extensiontest erreicht
+ebenfalls die bekannte Reflection-Deprecation. Es wurde nichts unterdrückt.
+Der zusätzliche PSR-4-Befund am vorhandenen JWT-Test bleibt weiterhin offen.
+
+MySQL und PostgreSQL wurden nach den Prüfungen geordnet beendet. Die eigens
+angelegten Datenverzeichnisse und der temporäre Composer-Cache sind entfernt;
+textuelle Serverlogs bleiben unter dem oben genannten temporären Pfad erhalten.
+Keine vorhandenen Tests verändert und keinen Commit erstellt.

@@ -209,6 +209,9 @@ class WorkerCommandController extends Controller
      */
     private function prepareSigHandling(): void
     {
+        if (!extension_loaded('pcntl')) {
+            throw new RuntimeException('The pcntl extension is required for job worker signal handling.');
+        }
         declare(ticks = 1);
         pcntl_async_signals(true);
         pcntl_signal(SIGTERM, array($this, "handleSignal"));

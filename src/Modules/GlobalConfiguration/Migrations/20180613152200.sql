@@ -1,7 +1,7 @@
 CREATE TABLE `sector` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
-  `identifier` varchar(255) CHARACTER SET utf8 NOT NULL DEFAULT '',
-  `validationschema` longtext CHARACTER SET utf8,
+  `identifier` varchar(255) CHARACTER SET utf8mb4 NOT NULL DEFAULT '',
+  `validationschema` longtext CHARACTER SET utf8mb4,
   `created` datetime NOT NULL,
   `updated` datetime NOT NULL,
   PRIMARY KEY (`id`),
@@ -11,7 +11,7 @@ CREATE TABLE `sector` (
 CREATE TABLE `section` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `sectorid` bigint(20) unsigned NOT NULL,
-  `identifier` varchar(255) CHARACTER SET utf8 NOT NULL DEFAULT '',
+  `identifier` varchar(255) CHARACTER SET utf8mb4 NOT NULL DEFAULT '',
   `created` datetime NOT NULL,
   `updated` datetime NOT NULL,
   PRIMARY KEY (`id`),
@@ -23,9 +23,9 @@ CREATE TABLE `section` (
 CREATE TABLE `sectionfield` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `sectionid` bigint(20) unsigned NOT NULL,
-  `identifier` varchar(255) CHARACTER SET utf8 NOT NULL DEFAULT '',
-  `typeinformation` longtext CHARACTER SET utf8,
-  `content` longtext CHARACTER SET utf8,
+  `identifier` varchar(255) CHARACTER SET utf8mb4 NOT NULL DEFAULT '',
+  `typeinformation` longtext CHARACTER SET utf8mb4,
+  `content` longtext CHARACTER SET utf8mb4,
   `created` datetime NOT NULL,
   `updated` datetime NOT NULL,
   PRIMARY KEY (`id`),

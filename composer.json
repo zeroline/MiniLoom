@@ -17,18 +17,37 @@
     ],
     "minimum-stability": "stable",
     "require-dev": {
+        "ext-bcmath": "*",
+        "ext-fileinfo": "*",
+        "ext-openssl": "*",
+        "ext-pdo_mysql": "*",
+        "ext-pdo_pgsql": "*",
+        "ext-pdo_sqlite": "*",
+        "ext-simplexml": "*",
+        "ext-sqlite3": "*",
         "phpunit/phpunit": "13.1.8",
         "squizlabs/php_codesniffer": "3.7.2",
         "phpstan/phpstan": "2.1.54"
     },
     "require": {
-        "php": "8.*",
+        "php": "~8.6.1",
+        "ext-ctype": "*",
         "ext-mbstring": "*",
-        "ext-pdo_mysql": "*"
+        "ext-pdo": "*"
+    },
+    "suggest": {
+        "ext-pdo_mysql": "MySQL and MariaDB connections",
+        "ext-pdo_sqlite": "SQLite 3 connections",
+        "ext-pdo_pgsql": "PostgreSQL connections",
+        "ext-openssl": "OpenSSL encryption helper",
+        "ext-simplexml": "XML conversion and XML responses",
+        "ext-fileinfo": "Automatic image MIME type detection",
+        "ext-bcmath": "IBAN validation",
+        "ext-pcntl": "Job worker signal handling on Unix"
     },
     "scripts": {
         "stan": "./vendor/bin/phpstan analyse --memory-limit 1G",
-        "test": "./vendor/bin/phpunit tests --colors=auto --display-incomplete --display-skipped --display-deprecations --display-errors --display-notices --display-warning",
+        "test": "./vendor/bin/phpunit tests --bootstrap vendor/autoload.php --do-not-cache-result --colors=auto --display-incomplete --display-skipped --display-deprecations --display-errors --display-notices --display-warning",
         "cs": "./vendor/bin/phpcs src tests",
         "cbf": "./vendor/bin/phpcbf src tests"
     }

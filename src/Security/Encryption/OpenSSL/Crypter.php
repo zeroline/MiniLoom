@@ -27,6 +27,7 @@ namespace zeroline\MiniLoom\Security\Encryption\OpenSSL;
  */
 
 use Exception;
+use RuntimeException;
 use stdClass;
 
 final class Crypter
@@ -178,6 +179,9 @@ final class Crypter
      */
     public static function encrypt(string $plainText, string $password, string $cipher = self::PREFERRED_CIPHER, string $tag = ""): string
     {
+        if (!extension_loaded('openssl')) {
+            throw new RuntimeException('The openssl extension is required for encryption.');
+        }
         if (!in_array($cipher, openssl_get_cipher_methods())) {
             throw new Exception('Cipher "' . $cipher . '" is not supported.');
         }
@@ -213,6 +217,9 @@ final class Crypter
      */
     public static function decrypt(string $cipherText, string $password, string $cipher = self::PREFERRED_CIPHER): string|bool
     {
+        if (!extension_loaded('openssl')) {
+            throw new RuntimeException('The openssl extension is required for decryption.');
+        }
         if (!in_array($cipher, openssl_get_cipher_methods())) {
             throw new Exception('Cipher "' . $cipher . '" is not supported.');
         }
