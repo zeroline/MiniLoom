@@ -9,7 +9,7 @@
  * Test case for JWT and the JWTManager
  */
 
-namespace zeroline\MiniLoom\Tests\Security;
+namespace zeroline\MiniLoom\Tests\Security\JWT;
 
 use Exception;
 use PHPUnit\Framework\TestCase;

@@ -59,7 +59,7 @@ Datei manuell eingebunden hat, muss den Dateipfad anpassen oder auf
   reguläres Autoloading funktioniert.
 - Keine vorhandenen Tests verändert und keinen Commit erstellt.
 
-### Validierung
+### Validierung der ersten Korrektur (29. Dezember 2026)
 
 Umgebung: PHP 8.6.1, PHPUnit 13.1.8, Composer 2.11.4.
 
@@ -81,7 +81,7 @@ ebenfalls die bereits bekannte Reflection-Deprecation. Diese Meldungen wurden we
 unterdrückt noch durch Änderungen an bestehenden Tests umgangen; sie sind nicht
 Teil der Korrektur von ML-001.
 
-### Offener Zusatzbefund
+### Zusatzbefund JWT-Test (am 30. Dezember 2026 behoben)
 
 Der strenge Composer-Check entdeckt außerdem einen bereits vorhandenen
 PSR-4-Verstoß in [JWTTest.php](tests/Security/JWT/JWTTest.php): Die Datei liegt unter
@@ -90,10 +90,65 @@ PSR-4-Verstoß in [JWTTest.php](tests/Security/JWT/JWTTest.php): Die Datei liegt
 Composer überspringt diese Testklasse beim Aufbau der optimierten Classmap;
 PHPUnit entdeckt und durchläuft ihre Tests weiterhin über die Dateisuche.
 
-Dieser vorhandene Test bleibt gemäß der Vorgabe zur vorherigen Abstimmung
-unverändert. Seine Namespace-Korrektur ist separat zu entscheiden. Deshalb ist
-der projektweite strenge Composer-Check noch nicht erfolgreich, obwohl ML-001 am
-Library-Controller behoben ist und alle 164 Tests bestehen.
+Dieser vorhandene Test blieb zunächst gemäß der Vorgabe zur vorherigen Abstimmung
+unverändert. Mit dem Folgeauftrag vom 30. Dezember 2026 hat der Nutzer auch die
+vollständige Prüfung und Behebung weiterer PSR-4-Abweichungen freigegeben.
+Die Namespace-Korrektur und die erfolgreiche Gesamtprüfung sind unten dokumentiert.
+
+### Nachprüfung aller PSR-4-Zuordnungen (30. Dezember 2026)
+
+**Auftrag:** Weitere Funde auflisten, das Projekt auf zusätzliche
+PSR-4-Abweichungen prüfen und diese vollständig beheben. Die Freigabe umfasst
+damit auch die notwendige Namespace-Änderung des bestehenden JWT-Tests.
+
+| Befund | Prüfung und Behandlung | Status |
+|---|---|---|
+| Ursprünglicher HTTP-Controller-Dateiname passte nicht zu `…\HTTP\Controller` | Die bereits korrigierte Datei `src/Controlling/HTTP/Controller.php` erneut geprüft; vorhandene Regressionstests bestehen weiterhin | Behoben |
+| JWT-Test deklariert `zeroline\MiniLoom\Tests\Security\JWTTest`, liegt aber unter `tests/Security/JWT/JWTTest.php` | Namespace auf `zeroline\MiniLoom\Tests\Security\JWT` korrigiert; Testmethoden, Assertions und Ablauf unverändert | Behoben |
+| Weitere Namespace-, Pfad-, Groß-/Kleinschreibungsabweichungen oder doppelte benannte Deklarationen | Alle gemappten Projektverzeichnisse untersucht; keine zusätzlichen Abweichungen gefunden | Prüfung abgeschlossen |
+
+Untersucht wurden alle 108 PHP-Dateien unter `src` und `tests` einschließlich der
+Fixtures. Darin stehen **106 benannte Deklarationen**: 76 im Library-Code und
+30 im Testcode, insgesamt 98 Klassen, zwei Interfaces, drei Traits und drei
+Enums. Die Bestandsaufnahme wurde zusätzlich mit dem bereits installierten
+PHP-Parser unabhängig vom neuen Regressionstest kontrolliert. Funktionen,
+Templates und anonyme Klassen unterliegen keiner eigenen PSR-4-Klassenpfadzuordnung.
+Diese wurden deshalb nicht als fehlerhafte Klassendeklarationen gewertet.
+
+Neue Tests in `tests/Autoload/Psr4AutoloadTest.php`:
+
+- Ein frischer PHP-Prozess lädt den JWT-Test allein über Composer unter dem zum
+  Dateipfad passenden vollständigen Namen und kontrolliert den deklarierten Namen.
+- Ein weiterer isolierter Prozess liest sämtliche benannten Deklarationen per
+  PHP-Tokenizer und prüft auf doppelte Namen, exakte PSR-4-Dateipfade einschließlich
+  Groß-/Kleinschreibung, tatsächliche Ladbarkeit und deklarierte Namensschreibweise.
+  Der hierfür neu erzeugte Composer-ClassLoader enthält ausschließlich die
+  Projekt-PSR-4-Mappings und keine Classmap; er steht vor dem normalen Loader.
+  Abhängigkeiten können weiterhin über den normalen Composer-Loader geladen werden.
+- Vor der Namespace-Korrektur scheiterten beide Tests am JWT-Test. Nach der
+  Korrektur bestehen beide unverändert mit zusammen 430 Assertions.
+
+Validierung mit PHP 8.6.1, PHPUnit 13.1.8 und Composer 2.11.4:
+
+| Prüfung | Ergebnis |
+|---|---|
+| `composer --no-plugins --no-scripts dump-autoload --optimize --strict-psr --strict-ambiguous` | Vor Korrektur Exit 1 wegen JWT-Test; danach Exit 0, keine PSR-4- oder Mehrdeutigkeitsmeldungen |
+| Neue Autoload-Tests | Zwei Tests, 430 Assertions; erfolgreich |
+| Gesamte Suite mit optimiertem Composer-Autoload | Exit 0; 185 Tests, 739 Assertions, keine Fehler/Failures |
+| Gesamte Suite mit regulärem Composer-Autoload | Exit 0; ebenfalls 185 Tests, 739 Assertions, keine Fehler/Failures |
+| `vendor/bin/phpstan analyse --memory-limit=1G --debug --no-progress` | Exit 0; keine Fehler |
+| PHPCS und `php -l` für neuen Autoload-Test und korrigierten JWT-Test | Keine Fehler, keine Warnungen |
+| `git diff --check` | Keine Whitespace-Fehler |
+
+Die bekannten zwei PHP-Deprecation-Ursachen und PHPUnit-Notices in zwei bestehenden
+Tests bleiben sichtbar. Kein Test wurde abgeschwächt, entfernt, deaktiviert oder
+übersprungen. Nur der freigegebene Namespace des bestehenden JWT-Tests wurde
+geändert. An den Library-Implementierungen war kein weiterer PSR-4-Fix nötig.
+Der lokale Autoloader wurde abschließend wieder regulär ohne optimierte Classmap
+erzeugt.
+Die zusätzlichen Server-Datenbankprofile wurden für diese reine Autoload-Änderung
+nicht erneut gestartet; die gesamte Default-Suite einschließlich SQLite wurde
+ausgeführt. Kein Commit erstellt.
 
 ## ML-002 – PHP-, Extension- und Datenbankvertrag ist ungenau
 
@@ -289,7 +344,9 @@ Extensions, Verbindungen und Zeichensätzen sind damit freigegeben.
 Die Gesamtsuite meldet weiterhin dieselben zwei PHP-Deprecation-Ursachen und
 Notices in zwei bestehenden PHPUnit-Tests. Der neue Worker-Extensiontest erreicht
 ebenfalls die bekannte Reflection-Deprecation. Es wurde nichts unterdrückt.
-Der zusätzliche PSR-4-Befund am vorhandenen JWT-Test bleibt weiterhin offen.
+Der zusätzliche PSR-4-Befund am vorhandenen JWT-Test war zum damaligen
+Validierungsstand noch offen; er wurde bei der Nachprüfung von ML-001 am
+30. Dezember 2026 behoben (siehe oben).
 
 MySQL und PostgreSQL wurden nach den Prüfungen geordnet beendet. Die eigens
 angelegten Datenverzeichnisse und der temporäre Composer-Cache sind entfernt;
